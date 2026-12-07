@@ -1,0 +1,752 @@
+/* Inter 400/500/600/700, self-hosted (latin subset, woff2, ~10KB each). */
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/inter-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/inter-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/inter-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/inter-700.woff2") format("woff2");
+}
+
+/*
+ * Styled to match NGINX Instance Manager's own UI, measured from a running app
+ * (`/ui/overview/dashboard`, NIM 2.23.1) rather than from a screenshot:
+ *
+ *   font            Inter, weights 400/500/600/700 (loaded from Google Fonts)
+ *   body            16px, colour #0f1e57, page background #f7f8fa
+ *   sidebar         264px wide, background #f3f4f9, no border, no shadow
+ *   nav group title 16px / 500 / #0f1e57
+ *   nav item        14px / 400 / #0f1e57, active item #00a980
+ *   breadcrumb      12px / 400 / #6f789a
+ *   page + card h   18px / 500 / #0f1e57
+ *   card            #fff, 1px #e4e5eb, radius 4px, padding 16px 20px,
+ *                   layered shadow rgba(15,30,87,…) 0 4px 8px
+ *   table head      12px / 700 / #6c778c, no uppercase transform
+ *
+ * Every value below is one of those, or a neutral derived from them, so the page
+ * reads as another screen of the same product rather than a themed dashboard.
+ */
+
+:root {
+  color-scheme: light;
+
+  --bg: #f7f8fa;
+  --rail: #f3f4f9;
+  --surface: #ffffff;
+  --surface-2: #f7f8fa;
+
+  --line: #e4e5eb;
+  --line-strong: #cfd4e2;
+
+  --text: #0f1e57;
+  --text-2: #3b4151;
+  --muted: #6f789a;
+  --th: #6c778c;
+  --muted-2: #9ea7b8;
+
+  --green: #00a980;        /* NIM's active/healthy green */
+  --green-ink: #00836a;
+  --green-tint: #e6f7f2;
+  --red: #f94627;
+  --red-ink: #c9331a;
+  --red-tint: #fdeceb;
+  --amber: #b26a00;
+  --amber-tint: #fff4e0;
+  --orange: #d2622b;
+  --orange-tint: #fdefe6;
+  --purple: #6b4fa8;
+  --purple-tint: #f0ecfa;
+  --blue: #2f6bd8;
+  --blue-tint: #eaf0fd;
+  --grey: #6c778c;
+  --grey-tint: #eef0f4;
+
+  --radius: 4px;
+  --font: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  --shadow-card:
+    rgba(15, 30, 87, 0.016) 0 0.112px 0.224px 0,
+    rgba(15, 30, 87, 0.024) 0 0.5px 1px 0,
+    rgba(15, 30, 87, 0.035) 0 1.672px 3.344px 0,
+    rgba(15, 30, 87, 0.05) 0 4px 8px 0;
+
+  --sidebar-w: 264px;
+  --topbar-h: 56px;
+}
+
+/* NIM ships only a light theme; follow the OS only far enough to avoid a white
+   flash for dark-mode users, keeping the same tokens otherwise. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #14161d;
+    --rail: #1a1d26;
+    --surface: #1f232e;
+    --surface-2: #232734;
+    --line: #2f3646;
+    --line-strong: #3f4859;
+    --text: #eef1f7;
+    --text-2: #c8cfdd;
+    --muted: #9aa3b8;
+    --th: #9aa3b8;
+    --muted-2: #78829a;
+    --green: #2fbf98;
+    --green-ink: #4fd4b1;
+    --green-tint: #14342c;
+    --red: #ff6a4d;
+    --red-ink: #ff8a72;
+    --red-tint: #3a1c18;
+    --amber: #e0a33a;
+    --amber-tint: #322614;
+    --orange: #f08a4b;
+    --orange-tint: #34211a;
+    --purple: #b197e6;
+    --purple-tint: #271f35;
+    --blue: #7aa7f5;
+    --blue-tint: #1a2740;
+    --grey: #9aa3b8;
+    --grey-tint: #262c39;
+    --shadow-card: none;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 16px/1.4 var(--font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a { color: var(--text); text-decoration: none; }
+a:hover { color: var(--green-ink); }
+
+code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+
+/* ---------- shell ---------- */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* ---------- left rail: #f3f4f9, no rules, 264px ---------- */
+
+.sidebar {
+  background: var(--rail);
+  padding: 16px 0 28px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.brand {
+  display: block;
+  padding: 0 16px 2px;
+}
+
+/* matches the live UI: 160x64 at x=16, header 132px tall */
+.brand img {
+  display: block;
+  width: 160px;
+  height: auto;
+}
+
+.brand-sub {
+  padding: 6px 16px 10px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.nav { padding-top: 4px; }
+
+.nav-group { padding: 9px 0; }
+
+/* NIM's group label is a 16px/500 link, not a small uppercase caption. */
+.nav-title {
+  margin: 0 0 2px;
+  padding: 0 20px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.nav-item {
+  display: block;
+  padding: 6px 20px 6px 20px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text);
+  line-height: 1.35;
+  border-left: 2px solid transparent;
+}
+
+.nav-item:hover { background: rgba(15, 30, 87, 0.04); color: var(--text); }
+
+/* active item is green text, not a filled pill */
+.nav-item.is-active {
+  color: var(--green);
+  border-left-color: var(--green);
+  background: transparent;
+  font-weight: 400;
+}
+
+/* ---------- top bar: white, 56px, 12px breadcrumb ---------- */
+
+.main { display: flex; flex-direction: column; min-width: 0; }
+
+.topbar {
+  height: var(--topbar-h);
+  flex: 0 0 var(--topbar-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.crumbs a { color: var(--muted); }
+.crumbs a:hover { color: var(--text); }
+.crumbs .current { color: var(--muted); }
+.crumbs .sep { color: var(--muted-2); }
+
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+
+.host-chip {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  white-space: nowrap;
+}
+
+/* ---------- content ---------- */
+
+.content {
+  padding: 20px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  max-width: 1400px;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* NIM: 18px / 500, not 21px / 600 */
+.page-head h1 {
+  margin: 4px 0 0;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.128px;
+  color: var(--text);
+}
+
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.status { font-size: 12px; color: var(--muted); }
+.status.ok { color: var(--green-ink); }
+.status.warn { color: var(--red-ink); }
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.btn:hover { background: var(--surface-2); }
+
+input[type="search"] {
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 7px 10px;
+}
+
+input[type="search"]::placeholder { color: var(--muted-2); }
+
+input[type="search"]:focus-visible,
+.btn:focus-visible,
+.nav-item:focus-visible,
+.legend button:focus-visible,
+.range select:focus-visible,
+.toggle input:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
+.alert {
+  padding: 12px 16px;
+  border: 1px solid var(--red);
+  border-left-width: 3px;
+  border-radius: var(--radius);
+  background: var(--red-tint);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+}
+
+/* ---------- summary: NIM's certificate-card figures ---------- */
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px;
+}
+
+.stat {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  padding: 16px 20px 16px 26px;
+  overflow: hidden;
+}
+
+/* the coloured rule NIM puts beside each figure */
+.stat::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.stat strong {
+  display: block;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.stat span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stat-down::before { background: var(--red); }
+.stat-unhealthy::before { background: var(--orange); }
+.stat-unavail::before { background: var(--amber); }
+.stat-draining::before { background: var(--purple); }
+.stat-checking::before { background: var(--blue); }
+.stat-unknown::before { background: var(--grey); }
+.stat-stale::before { background: var(--muted-2); }
+
+/* ---------- cards ---------- */
+
+.card,
+.instance {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+.card-head,
+.instance > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* NIM card titles: 18px / 500 */
+.card-head h2,
+.instance h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--text);
+  word-break: break-all;
+}
+
+.card-head h2 { display: flex; align-items: center; gap: 7px; }
+
+/* the circled "i" NIM puts beside card titles */
+.info {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--muted-2);
+  border-radius: 50%;
+  font-size: 9.5px;
+  font-weight: 600;
+  font-style: normal;
+  color: var(--muted);
+  cursor: help;
+  flex: 0 0 15px;
+}
+
+.card-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* NIM's "Last 6 hours" select */
+.range {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.range select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 6px 26px 6px 10px;
+  cursor: pointer;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 55%, calc(100% - 9px) 55%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.toolbar-card .toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+}
+
+.toolbar-card #filter { flex: 1 1 300px; min-width: 200px; }
+
+/* ---------- state chips ---------- */
+
+.legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.legend-label { font-size: 12px; color: var(--muted); margin-right: 2px; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.55;
+  white-space: nowrap;
+  background: var(--grey-tint);
+  color: var(--grey);
+}
+
+.chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 6px;
+}
+
+.chip.state-up { background: var(--green-tint); color: var(--green-ink); }
+.chip.state-checking { background: var(--blue-tint); color: var(--blue); }
+.chip.state-draining { background: var(--purple-tint); color: var(--purple); }
+.chip.state-unavail { background: var(--amber-tint); color: var(--amber); }
+.chip.state-unhealthy { background: var(--orange-tint); color: var(--orange); }
+.chip.state-down { background: var(--red-tint); color: var(--red-ink); }
+.chip.state-unknown { background: var(--grey-tint); color: var(--grey); }
+.chip.state-stale {
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+  color: var(--muted);
+}
+
+/* the legend doubles as the state filter */
+.legend button.chip {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border-color: transparent;
+}
+
+.legend button.chip:hover { filter: brightness(0.97); }
+
+.legend button.chip.off {
+  background: transparent;
+  color: var(--muted-2);
+  border: 1px dashed var(--line-strong);
+}
+
+.legend button.chip.off::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.legend button.chip.clear {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+}
+
+/* ---------- instance cards ---------- */
+
+.content-list { display: flex; flex-direction: column; gap: 16px; }
+
+.instance > header { border-left: 3px solid transparent; }
+
+.instance.state-down > header { border-left-color: var(--red); }
+.instance.state-unhealthy > header { border-left-color: var(--orange); }
+.instance.state-unavail > header { border-left-color: var(--amber); }
+.instance.state-draining > header { border-left-color: var(--purple); }
+.instance.state-checking > header { border-left-color: var(--blue); }
+.instance.state-up > header { border-left-color: var(--green); }
+.instance.state-unknown > header { border-left-color: var(--grey); }
+
+.instance-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.instance-meta .group {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* ---------- tables: 12px/700 heads in #6c778c, no uppercase ---------- */
+
+table { width: 100%; border-collapse: collapse; }
+
+caption {
+  padding: 10px 20px;
+  text-align: left;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  word-break: break-all;
+}
+
+th, td {
+  padding: 10px 20px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+th {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--th);
+  background: transparent;
+  text-transform: none;
+  cursor: help;
+}
+
+td { font-size: 14px; color: var(--text); }
+
+tbody tr:hover td { background: var(--surface-2); }
+tbody tr:last-child td { border-bottom: none; }
+
+td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+th:nth-child(n + 3) { text-align: right; }
+th:nth-child(1), th:nth-child(2) { text-align: left; }
+
+.peer-name {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  white-space: normal;
+  word-break: break-all;
+}
+
+/* NIM links table cells and underlines them */
+.peer-name small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+tr.peer.stale { opacity: 0.6; }
+
+/* ---------- empty / failure ---------- */
+
+.empty {
+  margin: 0;
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+.empty.failing {
+  text-align: left;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  border-color: var(--red);
+  background: var(--red-tint);
+}
+
+.page-foot {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  max-width: 92ch;
+}
+
+.page-foot p { margin: 0 0 6px; }
+
+/* ---------- inside the NIM shell: no second set of chrome ---------- */
+
+body.embedded .sidebar,
+body.embedded .topbar { display: none; }
+
+body.embedded .shell { grid-template-columns: minmax(0, 1fr); }
+
+body.embedded .content {
+  padding: 18px 22px 32px;
+  max-width: none;
+}
+
+body.embedded .page-head h1 { margin-top: 0; }
+
+/* ---------- narrow screens ---------- */
+
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .sidebar {
+    position: static;
+    height: auto;
+    padding-bottom: 10px;
+  }
+  .nav { display: flex; gap: 4px; overflow-x: auto; padding: 4px 12px 0; }
+  .nav-group { padding: 0; }
+  .nav-title { display: none; }
+  .nav-item { border-left: none; border-bottom: 2px solid transparent; padding: 8px 10px; white-space: nowrap; }
+  .nav-item.is-active { border-bottom-color: var(--green); }
+  .content { padding: 16px 14px 32px; }
+  th:nth-child(5), td:nth-child(5),
+  th:nth-child(7), td:nth-child(7) { display: none; }
+}

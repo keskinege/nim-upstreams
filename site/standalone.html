@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upstreams · NGINX Instance Manager</title>
+<!-- Inter is self-hosted in fonts/: NIM pulls it from Google Fonts, but an ops
+     page should not depend on a third party being reachable (and the request
+     fails outright on an isolated host). -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2300a980'/%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- The rail mirrors NIM's own navigation, with NIM's real routes: every
+       entry except "Upstreams" goes to the corresponding Instance Manager page
+       on the same origin. -->
+  <aside class="sidebar">
+    <!-- NIM's own logo asset, captured at 2x from the running UI. The source
+         SVG is 821 KB of embedded raster; this is the same artwork at 7 KB. -->
+    <a class="brand" href="/ui/overview/dashboard" title="NGINX Instance Manager">
+      <img src="img/nginx-logo.png" alt="NGINX" width="160" height="64">
+    </a>
+    <div class="brand-sub">Instance Manager</div>
+
+    <nav class="nav" aria-label="Instance Manager">
+      <div class="nav-group">
+        <p class="nav-title">Overview</p>
+        <a class="nav-item is-active" href="./" aria-current="page">Upstreams</a>
+        <a class="nav-item" href="/ui/overview/dashboard">Dashboard</a>
+        <a class="nav-item" href="/ui/overview/events">Events</a>
+      </div>
+
+      <div class="nav-group">
+        <p class="nav-title">Manage</p>
+        <a class="nav-item" href="/ui/manage/instances">Instances</a>
+        <a class="nav-item" href="/ui/manage/instancegroups">Instance Groups</a>
+        <a class="nav-item" href="/ui/manage/configs">Staged Configs</a>
+        <a class="nav-item" href="/ui/manage/certs">Certificates and Keys</a>
+      </div>
+
+      <div class="nav-group">
+        <p class="nav-title">Config Templates</p>
+        <a class="nav-item" href="/ui/configtemplates/conf-templates">Templates</a>
+        <a class="nav-item" href="/ui/configtemplates/template-submissions">Template Submissions</a>
+      </div>
+
+      <div class="nav-group">
+        <p class="nav-title">WAF</p>
+        <a class="nav-item" href="/ui/waf">Policies</a>
+        <a class="nav-item" href="/ui/waf/logprofiles">Log Profiles</a>
+        <a class="nav-item" href="/ui/waf/attack-signatures">Attack Signatures</a>
+        <a class="nav-item" href="/ui/waf/threat-campaigns">Threat Campaigns</a>
+        <a class="nav-item" href="/ui/waf/bot-signatures">Bot Signatures</a>
+        <a class="nav-item" href="/ui/waf/monitoring/dashboard">Security Dashboard</a>
+      </div>
+
+      <div class="nav-group">
+        <p class="nav-title">Usage</p>
+        <a class="nav-item" href="/ui/nginx-plus">Usage Overview</a>
+      </div>
+
+      <div class="nav-group">
+        <p class="nav-title">Scan</p>
+        <a class="nav-item" href="/ui/scan">Scan</a>
+      </div>
+    </nav>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="/ui">UI</a>
+        <span class="sep" aria-hidden="true">›</span>
+        <a href="/ui/overview/dashboard">Overview</a>
+        <span class="sep" aria-hidden="true">›</span>
+        <span class="current" aria-current="page">Upstreams</span>
+      </nav>
+      <div class="topbar-right">
+        <span id="origin" class="host-chip" title="Instance Manager this page reads from"></span>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <h1>Upstreams</h1>
+        <div class="page-actions">
+          <span id="status" class="status">starting…</span>
+          <label class="toggle"><input id="auto" type="checkbox" checked> auto-refresh</label>
+          <button id="refresh" class="btn" type="button">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+              <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5V6h-3.5" stroke="currentColor"
+                    stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <div id="error" class="alert" role="alert" hidden></div>
+
+      <div id="summary" class="summary" aria-label="Summary"></div>
+
+      <section class="card toolbar-card">
+        <div class="card-head">
+          <h2>Peer states
+            <span class="info" title="Peer state comes from plus.http.upstream.peers.state.*, worst first: down, unhealthy, unavail, draining, checking, up.">i</span>
+          </h2>
+          <div class="card-tools">
+            <label class="range">
+              <span>Time range</span>
+              <select id="window-select">
+                <option value="-5m">Last 5 minutes</option>
+                <option value="-15m">Last 15 minutes</option>
+                <option value="-1h">Last hour</option>
+                <option value="-6h">Last 6 hours</option>
+                <option value="-24h">Last 24 hours</option>
+                <option value="-7d">Last 7 days</option>
+              </select>
+            </label>
+            <span id="window" class="muted small"></span>
+          </div>
+        </div>
+        <div class="toolbar">
+          <input id="filter" type="search" placeholder="Filter instance, upstream or peer…"
+                 autocomplete="off" spellcheck="false">
+          <div id="legend" class="legend" role="group" aria-label="Filter by peer state"></div>
+        </div>
+      </section>
+
+      <div id="content" class="content-list"></div>
+
+      <footer class="page-foot">
+        <p>
+          Peer state from <code>plus.http.upstream.peers.state.*</code> over the selected
+          time range. <code>hc</code> is <em>failed/total active health checks</em> in that
+          range; <code>fails</code> counts failed real requests. Hover a column header for
+          the rest.
+        </p>
+        <p>
+          The chips above are the state filter: click to isolate, shift-click to add or
+          remove, and the choice is kept in the URL (<code>?states=down,unhealthy</code>)
+          so a view can be shared.
+        </p>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

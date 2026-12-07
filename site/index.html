@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upstreams · NGINX Instance Manager</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2300a980'/%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<style>
+  /*
+   * This page is a frame around the real Instance Manager UI rather than a
+   * re-implementation of its chrome.
+   *
+   *   #nim   full-viewport iframe of NIM itself: its own sidebar, top bar,
+   *          breadcrumb, icons — whatever the installed version renders.
+   *   #slot  an opaque panel pinned to NIM's content area (the rectangle right
+   *          of the rail and below the top bar), holding a second iframe with
+   *          our page.
+   *
+   * Nothing is injected into NIM's DOM, so React re-renders cannot break it and
+   * neither stylesheet can leak into the other document. The cost is one extra
+   * document per frame; the benefit is that the chrome is never a guess.
+   */
+  html, body { height: 100%; margin: 0; background: #f7f8fa; }
+
+  #nim {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+
+  #slot {
+    position: fixed;
+    left: 264px;   /* replaced with the measured rail width */
+    top: 56px;     /* replaced with the measured top-bar height */
+    right: 0;
+    bottom: 0;
+    background: #f7f8fa;
+    overflow: hidden;
+    box-shadow: -1px 0 0 #e4e5eb;
+  }
+
+  #slot iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #f7f8fa;
+  }
+
+  /* While the chrome is being measured, and if it never arrives, say so
+     instead of showing a blank panel. */
+  #boot {
+    position: fixed;
+    left: 264px;
+    top: 56px;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    place-content: center;
+    gap: 10px;
+    text-align: center;
+    background: #f7f8fa;
+    color: #6f789a;
+    font: 400 14px/1.5 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+
+  #boot a { color: #00a980; }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+</style>
+</head>
+<body>
+
+<p id="boot">
+  Loading the Instance Manager shell…
+  <span><a href="standalone.html">Open the standalone page</a> if this does not appear.</span>
+</p>
+
+<!-- NIM's own UI. Its CSP allows same-origin framing (frame-ancestors 'self'),
+     and /ui/ is reachable without API credentials. -->
+<iframe id="nim" src="/ui/overview/dashboard" title="NGINX Instance Manager"></iframe>
+
+<div id="slot" hidden>
+  <iframe id="app" title="Upstream status"></iframe>
+</div>
+
+<script>
+(() => {
+  const nim = document.getElementById('nim');
+  const slot = document.getElementById('slot');
+  const appFrame = document.getElementById('app');
+  const boot = document.getElementById('boot');
+
+  // Our route, and the NIM route whose chrome we borrow.
+  const OUR_URL = '/ui/overview/upstreams/';
+  const HOME_NIM = '/ui/overview/dashboard';
+  const MENU_LABEL = 'Upstreams';
+
+  // Query string (?window=, ?states=, ?q=) belongs to our page, not to NIM.
+  appFrame.src = `standalone.html${location.search}`;
+
+  const topUrl = () => location.pathname + location.search;
+
+  // Path inside the framed UI, or null when it is not reachable.
+  function nimPath() {
+    try {
+      const w = nim.contentWindow;
+      return w.location.pathname + w.location.search;
+    } catch {
+      return null;
+    }
+  }
+  const onOurRoute = () => location.pathname.startsWith('/ui/overview/upstreams');
+
+  function nimDoc() {
+    try {
+      return nim.contentDocument;
+    } catch {
+      return null;      // cross-origin: not our NIM
+    }
+  }
+
+  /**
+   * Pin the panel onto NIM's content rectangle, measured rather than assumed:
+   * the rail is a <section> hugging the left edge, the top bar a <header> across
+   * the remaining width. Both NIM classes are Emotion hashes that change every
+   * release, so nothing here keys off a class name.
+   */
+  function align() {
+    const doc = nimDoc();
+    if (!doc || !doc.body) return false;
+
+    const rect = (el) => el.getBoundingClientRect();
+    const all = [...doc.querySelectorAll('body *')];
+    const rail = all.find((el) => {
+      const r = rect(el);
+      return r.x <= 2 && r.width >= 150 && r.width <= 420 && r.height > 200 &&
+        r.height > doc.documentElement.clientHeight * 0.6;
+    });
+    const railWidth = rail ? rect(rail).width : 0;
+    const top = all.find((el) => {
+      const r = rect(el);
+      return r.y <= 2 && r.height >= 40 && r.height <= 100 &&
+        r.width > doc.documentElement.clientWidth * 0.5 && r.x + 2 >= railWidth;
+    });
+    if (!rail || !top) return false;
+
+    slot.style.left = `${Math.round(railWidth)}px`;
+    slot.style.top = `${Math.round(rect(top).height)}px`;
+    return true;
+  }
+
+  // A blank panel is worse than no panel: when NIM's own shell cannot be
+  // measured (not signed in, still booting, layout changed) keep the panel
+  // hidden and say what to do instead of guessing an offset.
+  function showBoot(html) {
+    boot.innerHTML = html;
+    boot.hidden = false;
+  }
+
+  function signedOut() {
+    const doc = nimDoc();
+    if (!doc || !doc.body) return false;
+    const text = (doc.body.innerText || '').slice(0, 400);
+    return /sign in|log in to get started|enter your credentials/i.test(text);
+  }
+
+  function paint() {
+    if (!onOurRoute()) {
+      slot.hidden = true;
+      return;
+    }
+    if (!align()) {
+      slot.hidden = true;
+      showBoot(
+        signedOut()
+          ? 'Sign in to NGINX Instance Manager to use this page.<br>' +
+            '<span>The sign-in form is shown here; this panel appears once the UI loads.</span>'
+          : 'Waiting for the Instance Manager shell…<br>' +
+            '<span><a href="standalone.html">Open the standalone page</a> instead.</span>',
+      );
+      return;
+    }
+    slot.hidden = false;
+    boot.hidden = true;
+    injectMenuItem();
+    labelBreadcrumb();
+  }
+
+  // The rail lives inside the iframe, so a click there changes the iframe's URL
+  // and nothing else. Mirror it into the real address bar (the way the SPA does
+  // on its own pages) and give the content area back to NIM: from now on the
+  // panel means "we are on /ui/overview/upstreams", and Dashboard means the
+  // actual dashboard.
+  const onRailClick = (event) => {
+    const anchor = event.target.closest && event.target.closest('a');
+    if (!anchor) return;
+
+    // Our own entry is handled here rather than by the browser: a real
+    // navigation would reload this whole shell (and the frame with it), which is
+    // exactly the full refresh the rest of the UI does not do. Push the route and
+    // show the panel instead.
+    if (anchor.hasAttribute('data-upstreams-nav')) {
+      event.preventDefault();
+      // Do not let the event reach NIM's router: it would see an <a href="/ui/…">
+      // it does not know and navigate the frame to this very page.
+      event.stopPropagation();
+      if (!onOurRoute()) history.pushState({ nim: true }, '', OUR_URL);
+      const path = nimPath();
+      if (path && !path.startsWith(HOME_NIM)) {
+        try { nim.contentWindow.location.href = HOME_NIM; } catch { /* cross-origin */ }
+      }
+      paint();
+      return;
+    }
+
+    const href = anchor.getAttribute('href') || '';
+    if (!href.startsWith('/ui')) return;
+    history.pushState({ nim: true }, '', href);
+    slot.hidden = true;
+  };
+
+  // Back/forward drives the frame, so history works like the rest of the UI.
+  window.addEventListener('popstate', () => {
+    const target = onOurRoute() ? HOME_NIM : topUrl();
+    try {
+      nim.contentWindow.location.href = target;
+    } catch { /* cross-origin */ }
+    paint();
+  });
+
+  /**
+   * An "Upstreams" entry in the rail. It is a clone of a real nav item, so it
+   * inherits NIM's classes, hover and focus styling; only the label, href and
+   * the current-page colour are ours. React does not know about it, so it is
+   * re-asserted whenever the layout is measured. Its click is intercepted in
+   * onRailClick, so it behaves like an in-app transition rather than a reload.
+   */
+  function injectMenuItem() {
+    const doc = nimDoc();
+    if (!doc || !doc.body) return;
+    if (doc.querySelector('a[data-upstreams-nav]')) return;
+
+    const visible = [...doc.querySelectorAll('a')].filter((el) => el.getBoundingClientRect().width > 0);
+    const label = (el) => (el.textContent || '').trim();
+    const template =
+      visible.find((el) => label(el) === 'Dashboard') ||
+      visible.find((el) => label(el) === 'Instances');
+    if (!template) return;
+
+    const item = template.cloneNode(true);
+    item.setAttribute('data-upstreams-nav', '1');
+    item.setAttribute('href', OUR_URL);
+    item.setAttribute('title', 'Upstream peer status');
+    item.style.color = '#00a980';
+    item.style.fontWeight = '500';
+
+    // Replace only the label: setting textContent would throw away the cloned
+    // icon. The label is the deepest element holding the template's text.
+    const labelNode = [...item.querySelectorAll('*')]
+      .filter((el) => label(el) === label(template) && el.children.length === 0)
+      .pop();
+    if (labelNode) labelNode.textContent = MENU_LABEL;
+    else item.textContent = MENU_LABEL;
+
+    // Borrow a more apt glyph than the dashboard's: Instance Groups is the
+    // closest thing NIM has to "a set of backends".
+    const glyph = visible.find((el) => label(el) === 'Instance Groups')?.querySelector('svg');
+    const ownGlyph = item.querySelector('svg');
+    if (glyph && ownGlyph) ownGlyph.replaceWith(glyph.cloneNode(true));
+
+    template.after(item);
+  }
+
+  // NIM's last crumb says "Dashboard" because that is the route we borrowed.
+  let labelled = false;
+  function labelBreadcrumb() {
+    if (labelled) return;
+    const doc = nimDoc();
+    if (!doc) return;
+    const crumbs = [...doc.querySelectorAll('a, span')].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.y < 100 && r.width > 0 && (el.textContent || '').trim() === 'Dashboard';
+    });
+    const last = crumbs.pop();
+    if (last) {
+      last.textContent = MENU_LABEL;
+      labelled = true;
+    }
+  }
+
+  // Attach the rail listener once the iframe document exists.
+  let clickBound = false;
+  function bindRail() {
+    const doc = nimDoc();
+    if (!doc || clickBound) return;
+    doc.addEventListener('click', onRailClick, true);
+    clickBound = true;
+  }
+
+  // Kept running: signing in to NIM inside the frame has to bring the panel up
+  // without a reload, and that can happen long after the first paint.
+  setInterval(() => {
+    bindRail();
+    if (onOurRoute()) paint();
+  }, 500);
+
+  nim.addEventListener('load', () => {
+    clickBound = false;
+    labelled = false;
+    bindRail();
+    if (onOurRoute()) paint();
+  });
+
+  window.addEventListener('resize', () => {
+    if (onOurRoute()) align();
+  });
+
+  // First paint: our route means the panel, anything else means plain NIM.
+  paint();
+})();
+</script>
+</body>
+</html>

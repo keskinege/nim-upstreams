@@ -1,0 +1,51 @@
+# ---------------------------------------------------------------------------
+# Agent tooling — local scratch, not part of the page
+# ---------------------------------------------------------------------------
+# .opencode/ holds the OpenCodeRAG index and the local wiki (.opencode/wiki/).
+# Both are per-checkout working state: the index churns on every session and the
+# wiki is notes, not something an install or a test needs.
+.opencode/
+
+# Injected by the opencode-rag plugin at startup (BEGIN opencode-rag ... END), so
+# it is regenerated per machine and would otherwise rewrite itself in every diff.
+AGENTS.md
+
+# ---------------------------------------------------------------------------
+# Credentials — never commit
+# ---------------------------------------------------------------------------
+# The CLIs and live tests read a NIM password from a file (nimctl's
+# ~/.config/nimctl/*.pw, or --password-file). Those normally live outside the
+# repo; this stops a stray copy being committed.
+*.pw
+*.pem
+*.key
+
+# ---------------------------------------------------------------------------
+# Test output and build artefacts
+# ---------------------------------------------------------------------------
+test/out/
+node_modules/
+.venv/
+__pycache__/
+*.log
+
+# ---------------------------------------------------------------------------
+# Editor / OS noise
+# ---------------------------------------------------------------------------
+.DS_Store
+._*
+.Trashes
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# ---------------------------------------------------------------------------
+# Deliberately kept (README or tests need them)
+# ---------------------------------------------------------------------------
+# docs/screenshot-{light,dark}.png   shown in README.md
+# site/fonts/*.woff2                 served by the page; no CDN
+# site/img/*.png                     the logo
+# test/fixtures/*.json               the offline test payloads
+# bin/*                              the two CLIs
