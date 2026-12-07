@@ -23,9 +23,15 @@ PORT=${PORT:-8911}
 CONTAINER=nim-vm-install-test
 
 # Colima/Docker Desktop only shares some host paths; $HOME is one of them, a VM
-# temp dir is not (it would be mounted empty).
+# temp dir is not (it would be mounted empty). The same applies to the repository
+# itself: a clone under /tmp or a CI workdir is outside the shared paths, so mount
+# a copy of the installer's inputs from under $HOME rather than $ROOT directly.
 mkdir -p "$HOME/.cache"
 WORK=$(mktemp -d "$HOME/.cache/nim-install-vm.XXXXXX")
+
+mkdir -p "$WORK/src"
+cp -R "$ROOT/install.sh" "$ROOT/site" "$ROOT/nginx" "$WORK/src/"
+chmod +x "$WORK/src/install.sh"
 
 cleanup() {
     docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
@@ -71,7 +77,7 @@ docker run -d --name "$CONTAINER" -p "127.0.0.1:$PORT:8080" \
     -v "$WORK/nginx.conf:/etc/nginx/nginx.conf:ro" \
     -v "$WORK/www:/var/www" \
     -v "$WORK/locations:/etc/nms/nginx/locations" \
-    -v "$ROOT:/src:ro" \
+    -v "$WORK/src:/src:ro" \
     "$IMAGE" >/dev/null
 
 BASE="http://127.0.0.1:$PORT"
@@ -122,9 +128,17 @@ docker exec "$CONTAINER" /src/install.sh --uninstall >/dev/null 2>&1 \
 [ ! -d "$WORK/www/nms/ui/overview/upstreams" ] || fail "page directory survived uninstall"
 [ ! -f "$WORK/locations/zz-upstreams-status.conf" ] || fail "location file survived uninstall"
 expect 200 "$(status "$BASE/ui/")" "nginx still healthy after uninstall"
-case "$(title "$BASE/ui/overview/upstreams/")" in
-    *NGINX*) ok "path falls back to the SPA again" ;;
-    *) fail "path did not fall back after uninstall" ;;
-esac
+# `nginx -s reload` is asynchronous: the old location can still answer for a
+# moment after the file is gone, and its document is now a 404. Poll briefly
+# rather than sampling once and calling it a failure.
+fallback=""
+for _ in $(seq 1 20); do
+    case "$(title "$BASE/ui/overview/upstreams/")" in
+        *NGINX*) fallback=1; break ;;
+    esac
+    sleep 0.25
+done
+[ -n "$fallback" ] || fail "path did not fall back after uninstall: $(title "$BASE/ui/overview/upstreams/")"
+ok "path falls back to the SPA again"
 
 ok "install.sh verified against a NIM-shaped host (nginx $(docker exec "$CONTAINER" nginx -v 2>&1 | sed 's#.*/##'))"
